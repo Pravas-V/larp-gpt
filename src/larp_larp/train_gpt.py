@@ -4,6 +4,26 @@ from larp_larp.model import GPT
 from larp_larp.optim import SGD
 from larp_larp.functional import softmax, cross_entropy
 
+def estimate_loss(
+        model : GPT,
+        data : list[int],
+        block_size : int,
+        batch_size : int,
+        n_batches : int
+) -> float:
+
+    loss = 0
+    for batch in range(n_batches):
+        xs, ys = get_sequence_batch(data, block_size, batch_size)
+        for i in range(batch_size):
+            logits = model(xs[i])
+            probs = softmax(logits)
+            loss = cross_entropy(probs, targets=ys[i]) + loss
+
+    loss = loss * (1 / (n_batches * batch_size))
+    return loss.data[0]
+
+    
 def train_gpt(
         path : str,
         steps : int,
@@ -42,9 +62,13 @@ def train_gpt(
             print(f'average training loss (last 100 runs) after step {step + 1} is {sum(losses[-100: ]) / min(len(losses[-100:]), 100)}')
             print('--------------------------------------------------------------------------------------------------------------------')
             print('\n')
-            print('\n')
+            if (step + 1) % 1000 == 0:
+                val_loss = estimate_loss(model, val, block_size, batch_size, n_batches=5)
+                print(f'average validation loss after step {step + 1} is {val_loss}')
+
 
     return model, tokenizer
+
 
 
 if __name__ == "__main__":

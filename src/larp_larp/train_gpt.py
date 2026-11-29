@@ -38,18 +38,17 @@ def train_gpt(
         loss.backward()
         opt.step()
 
-        if (step + 1) % 25 == 0:
-            print(f'average training loss (last 25 runs) after step {step + 1} is {sum(losses[-25: ]) / min(len(losses[-25:]), 25)}')
-            print('-----------------------')
+        if (step + 1) % 100 == 0:
+            print(f'average training loss (last 100 runs) after step {step + 1} is {sum(losses[-100: ]) / min(len(losses[-100:]), 100)}')
+            print('--------------------------------------------------------------------------------------------------------------------')
             print('\n')
             print('\n')
 
     return model, tokenizer
 
 
-
 if __name__ == "__main__":
-    model, tokenizer = train_gpt("data/input.txt", steps=1000, block_size=8, batch_size=4, n_embd=16, n_head=2, n_layer=1, lr=1)
+    model, tokenizer = train_gpt("data/input.txt", steps=7000, block_size=32, batch_size=16, n_embd=32, n_head=4, n_layer=2, lr=0.5)
     model.save("checkpoints/gpt.json")
     tokenizer.save("checkpoints/char_tok-gpt.json")
     

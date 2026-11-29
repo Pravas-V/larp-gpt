@@ -1,7 +1,8 @@
+import os
 from larp_larp.data import load_text, split_data, get_sequence_batch
-from larp_larp.tokenizer.char import CharTokenizer
+from larp_larp.tokenizer.BPE import BPETokenizer
 from larp_larp.model import GPT
-from larp_larp.optim import SGD
+from larp_larp.optim import AdamW
 from larp_larp.functional import softmax, cross_entropy
 
 def estimate_loss(
@@ -32,15 +33,22 @@ def train_gpt(
         n_embd : int, 
         n_head : int,
         n_layer : int,
-        lr : float
+        lr : float,
+        vocab_size : int = 256,                              # CHANGED 512 -> 256 (faster steps)
+        tok_path : str = "checkpoints/bpe_tok.json"
 ):
 
     text = load_text(path)
-    tokenizer = CharTokenizer(text)
+    if os.path.exists(tok_path):
+        tokenizer = BPETokenizer.load(tok_path)
+    else:
+        tokenizer = BPETokenizer(text, vocab_size)
+        tokenizer.save(tok_path)
     ids = tokenizer.encode(text)
+    print(f'{len(text)} chars -> {len(ids)} tokens')
     train, val = split_data(ids)
     model = GPT(tokenizer.vocab_size, block_size, n_embd, n_head, n_layer)
-    opt = SGD(model.parameters(), lr=lr)
+    opt = AdamW(model.parameters(), lr=lr, beta_1=0.9, beta_2=0.99, eps=1e-8, weight_decay=0.01)   # CHANGED
 
     losses = []
     for step in range(steps):
@@ -72,9 +80,5 @@ def train_gpt(
 
 
 if __name__ == "__main__":
-    model, tokenizer = train_gpt("data/input.txt", steps=7000, block_size=32, batch_size=16, n_embd=32, n_head=4, n_layer=2, lr=0.5)
-    model.save("checkpoints/gpt.json")
-    tokenizer.save("checkpoints/char_tok-gpt.json")
-    
-
-
+    model, tokenizer = train_gpt("data/input.txt", steps=4000, block_size=32, batch_size=16, n_embd=32, n_head=4, n_layer=2, lr=1e-3)   # CHANGED steps
+    model.save("checkpoints/gpt_bpe.json")
